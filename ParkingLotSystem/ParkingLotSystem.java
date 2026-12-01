@@ -230,6 +230,10 @@ class ParkingLot{ // this class is responsible for managing parking spots, alloc
             System.out.println("Invalid parking spot ID: "+spotId);
             return false;
         }
+        if (!spot.isOccupied()) {
+            System.out.println("Parking spot ID: "+spotId+" is not occupied.");
+            return false;
+        }
         spot.setOccupied(false); // mark the spot as available
         availableSpots.get(spot.getType()).offer(spot); // add the spot back to the availableSpots queue
         System.out.println("Released parking spot ID: "+spotId+" for vehicle type: "+spot.getType());
@@ -276,7 +280,7 @@ class ExitGate{
     public int calculateFee(ParkingTicket ticket)
     {
         VehicleType type=ticket.getVehicleType();
-        switch(type){
+        switch(type){ // violates : Open/Closed Principle (OCP) because adding a new vehicle type requires modifying this method.
             case VehicleType.BIKE:
                 billingStrategy=new BikeBillingStrategy();
                 break;
@@ -306,12 +310,12 @@ class ExitGate{
             throw new IllegalStateException("Invalid or already-used ticket with ID: " + (ticket != null ? ticket.getTicketId() : "null"));
         }
         long spotId=ticket.getParkingSpotId();
+        int fee=calculateFee(ticket);
         boolean released=parkingLot.releaseParkingSpot(spotId);
         if(!released){
             throw new IllegalStateException("Failed to release parking spot with ID: " + spotId);
         }
         ticket.expireTicket(LocalTime.now());
-        int fee=calculateFee(ticket);
         System.out.println("Vehicle exited. Parking fee: "+fee+" for ticket ID: "+ticket.getTicketId());
         return true;
     }
