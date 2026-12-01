@@ -16,7 +16,7 @@ Functional Requirements (FRs)
 
 5. A vehicle should be able to exit using its parking ticket. The system should validate the ticket and release the associated parking slot.
 
-6. The system should calculate parking fees based on:
+6. The system should calculate parking fees based on: Implemented strategy pattern for this 
 - Vehicle type.
 - Duration of parking (hourly billing).
 7. The system should display the number of available parking slots for each vehicle type.
@@ -27,11 +27,11 @@ Functional Requirements (FRs)
 
 Non-Functional Requirements (NFRs)
 1. Consistency: A parking slot must never be assigned to multiple vehicles simultaneously.
-
+-done 
 2. Uniqueness: Every active parking session must have a unique ticket.
-
+- done
 3. Maintainability: The design should allow new vehicle types or pricing rules to be introduced without major changes.
-
+- done 
 Assumptions and Out of Scope
 - One entry gate and one exit gate.
 - No multiple floors or complex slot dimensions.
@@ -51,6 +51,8 @@ Considerations for space allocation:
    - Pros: Fast lookups for available slots, can use slot ID as key.
    - Cons: To find allocation or free spots we might need to maintain additional data structures or lists, which can complicate the design.
     and iterate over them so looking up is still O(n) in worst case.
+   - To Overcome the cons of HashMap we can use a combination of HashMap and Queue, where we maintain a queue of available slots for each vehicle type. 
+   This way, we can quickly allocate and release slots in O(1) time.
 */
 
 class Idgenerator{ // Remeber this pattern for id generation , it is thread safe and can be used in distributed systems as well.
@@ -161,11 +163,12 @@ class BillingService{
     }
 }
 
-class ParkingLot{
+class ParkingLot{ // this class is responsible for managing parking spots, allocating and releasing them, and keeping track of available spaces.
+    // Not responsible for billing or ticket management , done to preserve SRP 
     private Map<Long, ParkingSpot> parkingSpots=new HashMap<>(); // Map of parking spot ID to ParkingSpot
     private Map<VehicleType, Queue<ParkingSpot>> availableSpots=new HashMap<>(); // Map of spot type to available spots
     // we can also use EnumMap here which will make it faster.
-    /*
+    /* Important decision for available spots data structure:
     • When a TRUCK arrives, you shouldn't waste time scanning BIKE or COMPACT spots. 
     The map jumps straight to the LARGE bucket in O(1).
 • Why Queue<ParkingSpot> inside each bucket?
@@ -180,10 +183,10 @@ class ParkingLot{
         // It contains all the enum constants, in the order they were declared. 
         for(int i=0;i<bikeCount;i++)
         {
-            ParkingSpot spot=new ParkingSpot(VehicleType.BIKE);
-            spot.setId(Idgenerator.generateSpotId());
-            parkingSpots.put(spot.getId(), spot);
-            availableSpots.get(VehicleType.BIKE).offer(spot);
+            ParkingSpot spot=new ParkingSpot(VehicleType.BIKE); // new spot for bike
+            spot.setId(Idgenerator.generateSpotId());// generate id for the spot
+            parkingSpots.put(spot.getId(), spot); // add the spot to the parkingSpots map
+            availableSpots.get(VehicleType.BIKE).offer(spot); // add the spot to the availableSpots queue for bikes
         }
         for(int i=0;i<carCount;i++)
         {
@@ -199,6 +202,86 @@ class ParkingLot{
             parkingSpots.put(spot.getId(), spot);
             availableSpots.get(VehicleType.TRUCK).offer(spot);
         }
+    }
+
+    public long allocateParkingSpot(Vehicle vehicle)
+    {
+        VehicleType type=vehicle.getType();
+        Queue<ParkingSpot> spotsQ=availableSpots.get(type);
+        if(spotsQ.isEmpty())
+        {
+            System.out.println("No available parking spots for vehicle type: "+type);
+            return -1; // indicate failure to allocate a spot
+        }
+        ParkingSpot spot=spotsQ.poll(); // get the next available spot with id
+        long spotId=spot.getId();
+        spot.setOccupied(true); // mark the spot as occupied
+        // why not loop through the parkingSpots map to find the spot by id? 
+        // Because we already have a direct reference to the ParkingSpot object from the queue, 
+        // so we can just mark it as occupied without searching.
+        System.out.println("Allocated parking spot ID: "+spotId+" for vehicle type: "+type);
+        return spotId;
+    }
+    public boolean releaseParkingSpot(long spotId)
+    {
+        ParkingSpot spot=parkingSpots.get(spotId);
+        if(spot==null)
+        {
+            System.out.println("Invalid parking spot ID: "+spotId);
+            return false;
+        }
+        spot.setOccupied(false); // mark the spot as available
+        availableSpots.get(spot.getType()).offer(spot); // add the spot back to the availableSpots queue
+        System.out.println("Released parking spot ID: "+spotId+" for vehicle type: "+spot.getType());
+        return true;
+    }
+
+    public void displayAvailableSpaces() {
+        System.out.println("Available parking spaces:");
+        for (VehicleType type : VehicleType.values()) {
+            int availableCount = availableSpots.get(type).size();
+            System.out.println(type + ": " + availableCount);
+        }
+    }
+
+}
+
+class ParkingTicket{
+    private long ticketId;
+    private VehicleType vehicleType;
+    private long parkingSpotId;
+    private LocalTime entryTime,endTime;
+    private boolean isActive;
+
+    public ParkingTicket(VehicleType vehicle,long parkingSpotId, LocalTime entryTime){
+        this.ticketId=Idgenerator.generateTicketId();
+        this.vehicleType=vehicle;
+        this.parkingSpotId=parkingSpotId;
+        this.entryTime=entryTime;
+        this.isActive=true;
+    }
+
+    public long getTicketId() {
+        return ticketId;
+    }
+
+    public boolean expireTicket(LocalTime exitTime){
+        if(!isActive){
+            throw new IllegalStateException("Ticket is already expired");
+        }
+        this.endTime=exitTime;
+        this.isActive=false;
+        return true;
+    }
+    public void updateEndTime(LocalTime exitTime){
+        this.endTime=exitTime;
+    }
+
+    public LocalTime getEntryTime() {
+        return entryTime;
+    }
+    public LocalTime getEndTime() {
+        return endTime;
     }
 
 }
