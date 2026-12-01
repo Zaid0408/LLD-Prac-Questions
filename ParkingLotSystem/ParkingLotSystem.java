@@ -246,6 +246,77 @@ class ParkingLot{ // this class is responsible for managing parking spots, alloc
 
 }
 
+class EntryGate{
+    private ParkingLot parkingLot;
+    public EntryGate(ParkingLot parkingLot) {
+        this.parkingLot = parkingLot;
+    }
+
+    public ParkingTicket parkVehicle(Vehicle vehicle )
+    {
+        long spotId=parkingLot.allocateParkingSpot(vehicle);
+        if(spotId==-1)
+        {
+            throw new IllegalStateException("Parking failed for vehicle with license plate: " + vehicle.getLicensePlate());
+        }
+        LocalTime  entryTime=LocalTime.now();
+        ParkingTicket ticket=new ParkingTicket(vehicle.getType(),spotId,entryTime);
+        System.out.println("Parking ticket generated with ID: "+ticket.getTicketId()+" for vehicle with license plate: "+vehicle.getLicensePlate());
+        return ticket;
+    }
+}
+
+class ExitGate{
+    private ParkingLot parkingLot;
+    private BillingService billingService;
+    private BillingStrategy billingStrategy;
+    public ExitGate(ParkingLot parkingLot) {
+        this.parkingLot = parkingLot;
+    }
+    public int calculateFee(ParkingTicket ticket)
+    {
+        VehicleType type=ticket.getVehicleType();
+        switch(type){
+            case VehicleType.BIKE:
+                billingStrategy=new BikeBillingStrategy();
+                break;
+            case VehicleType.CAR:
+                billingStrategy=new CarBillingStrategy();
+                break;
+            case VehicleType.TRUCK:
+                billingStrategy=new TruckBillingStrategy();
+                break;
+            default:
+                throw new IllegalArgumentException("Invalid vehicle type: " + type);
+        }
+        billingService=new BillingService(billingStrategy);
+        LocalTime exitTime=LocalTime.now();
+        ticket.updateEndTime(exitTime);
+        LocalTime durationTime=LocalTime.of( // get the duration of parking hours in hh mm and ss and bill accordingly
+            ticket.getEndTime().getHour()-ticket.getEntryTime().getHour(),
+            ticket.getEndTime().getMinute()-ticket.getEntryTime().getMinute(),
+            ticket.getEndTime().getSecond()-ticket.getEntryTime().getSecond()
+        );
+        int fee=billingService.calculateFee(durationTime);
+        return fee;
+    }
+    public boolean exitVehicle(ParkingTicket ticket)
+    {
+        if(ticket==null || !ticket.isActive()){
+            throw new IllegalStateException("Invalid or already-used ticket with ID: " + (ticket != null ? ticket.getTicketId() : "null"));
+        }
+        long spotId=ticket.getParkingSpotId();
+        boolean released=parkingLot.releaseParkingSpot(spotId);
+        if(!released){
+            throw new IllegalStateException("Failed to release parking spot with ID: " + spotId);
+        }
+        ticket.expireTicket(LocalTime.now());
+        int fee=calculateFee(ticket);
+        System.out.println("Vehicle exited. Parking fee: "+fee+" for ticket ID: "+ticket.getTicketId());
+        return true;
+    }
+}
+
 class ParkingTicket{
     private long ticketId;
     private VehicleType vehicleType;
@@ -263,6 +334,15 @@ class ParkingTicket{
 
     public long getTicketId() {
         return ticketId;
+    }
+    public VehicleType getVehicleType() {
+        return vehicleType;
+    }
+    public long getParkingSpotId() {
+        return parkingSpotId;
+    }
+    public boolean isActive() {
+        return isActive;
     }
 
     public boolean expireTicket(LocalTime exitTime){
