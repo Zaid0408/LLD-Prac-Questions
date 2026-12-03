@@ -22,7 +22,6 @@ Implement STATE Pattern to manage the different states for the vending Machine .
 2. Has Selection State : The customer has selected a product, and the machine is waiting for payment.
 3. Has Payment State : The customer has made a payment, and the machine is ready to dispense the product.
 4. Dispensing State : The machine is dispensing the selected product to the customer.
-5. Out of Stock State : The selected product is out of stock, and the machine
 
 Strategy to handle Payment:
 1. Cash payment : Assume sufficient cash is available in the machine to return change. The machine should accept cash payments and verify whether sufficient payment has been received.
@@ -64,7 +63,7 @@ class Inventory{
     void addProduct(Product product, int quantity) {
         productQuantities.put(product.getId(), quantity);
     }
-    void removeproduct(Product product, int quantity)
+    void removeProduct(Product product, int quantity)
     {
         if(!productQuantities.containsKey(product.getId()))
         {
@@ -78,16 +77,36 @@ class Inventory{
         System.out.println("Removing "+quantity+" of product "+product.getName()+" from inventory");
         productQuantities.put(product.getId(), currentQuantity-quantity);
     }
+    boolean checkAvailablity(Product product, int quantity)
+    {
+        if(!productQuantities.containsKey(product.getId()))
+        {
+            System.out.println("Product not found in inventory");
+            return false;
+        }
+        int currentQuantity= productQuantities.getOrDefault(product.getId(), 0);
+        if(currentQuantity<quantity)
+        {
+            System.out.println("Insufficient quantity in inventory for product "+product.getName());
+            return false;
+        }
+        return true;
+    }
 }
 
 class Cart{
     private Map<Product, Integer> items; // Map of product to quantity
     private double total=0.0;
+    private Inventory inventory;
 
     public Cart() {
         this.items = new HashMap<>();
+        this.inventory = new Inventory();
     }
     void addItem(Product product, int quantity) {
+        if (!inventory.checkAvailablity(product, quantity)) {
+            throw new IllegalArgumentException("Insufficient quantity in inventory for product " + product.getName());
+        }
         items.put(product, items.getOrDefault(product, 0) + quantity);
     }
     void removeItem(Product product, int quantity) {
@@ -99,12 +118,24 @@ class Cart{
             throw new IllegalArgumentException("Insufficient quantity in cart");
         }
         System.out.println("Removing " + quantity + " of product " + product.getName() + " from cart");
-        items.put(product, currentQuantity - quantity);
+        int newQuantity = currentQuantity - quantity;
+        if(newQuantity == 0) {
+            items.remove(product);
+        } else {
+            items.put(product, newQuantity);
+        }
+        // think of a way to solve : For every removal of quantity from cart , do we need to update inventory everytime?
+        // For now , we will return the removed quantity back to inventory , but not sure if this is the best approach.
+        inventory.addProduct(product, quantity); // Return the removed quantity back to inventory
     }
     double calculateTotal(){
         
         for(Map.Entry<Product,Integer> ent: items.entrySet())
         {
+            if(!inventory.checkAvailablity(ent.getKey(), ent.getValue()))
+            {
+                throw new IllegalStateException("Insufficient quantity in inventory for product, Cannot calculate amount " + ent.getKey().getName());
+            }
             total += ent.getKey().getPrice() * ent.getValue();
         }
         if(total<=0.0){
@@ -112,6 +143,9 @@ class Cart{
             return -1;
         }
         return total;
+    }
+    Map<Product, Integer> getItems() {
+        return items;
     }
 }
 
@@ -171,8 +205,6 @@ interface VendingState {
     VendingState selectingProductState(VendingMachine machine, Product product, int quantity);
     VendingState hasPaymentState(VendingMachine machine);
     VendingState dispenseProduct(VendingMachine machine);
-    VendingState cancelTransaction(VendingMachine machine);
-    VendingState outOfStockState(VendingMachine machine);
 }
 
 class VendingMachine{
@@ -185,8 +217,6 @@ class VendingMachine{
     private VendingState selectingProductState;
     private VendingState hasPaymentState;
     private VendingState dispenseProductState;
-    private VendingState cancelTransactionState;
-    private VendingState outOfStockState;
 
     public VendingMachine(Inventory inventory, PaymentStrategy paymentStrategy) {
         this.inventory = inventory;
@@ -197,8 +227,6 @@ class VendingMachine{
         this.selectingProductState = new SelectingProductState();
         this.hasPaymentState = new HasPaymentState();
         this.dispenseProductState = new DispenseProductState();
-        this.cancelTransactionState = new CancelTransactionState();
-        this.outOfStockState = new OutOfStockState();
 
         this.currentState = idleState; // Initial state is Idle
     }
@@ -216,12 +244,6 @@ class VendingMachine{
     }
     VendingState getDispenseProductState() {
         return dispenseProductState;
-    }
-    VendingState getCancelTransactionState() {
-        return cancelTransactionState;
-    }
-    VendingState getOutOfStockState() {
-        return outOfStockState;
     }
     void setState(VendingState state) {
         this.currentState = state;
@@ -242,6 +264,21 @@ class VendingMachine{
             throw new IllegalStateException("Cart is empty or total amount is invalid");
         }
         return paymentStrategyFactory.pay(totalAmount);
+    }
+
+    void dispenseProductState() {
+        currentState.dispenseProduct(this);
+    }
+    void dispenseProducts()
+    {
+        Map<Product, Integer> items = cart.getItems();
+        for(Map.Entry<Product, Integer> entry : items.entrySet()) {
+            Product product = entry.getKey();
+            int quantity = entry.getValue();
+            inventory.removeProduct(product, quantity);
+            System.out.println("Dispensed " + quantity + " of product " + product.getName());
+        }
+        cart = new Cart(); // Reset the cart after dispensing
     }
 
 
@@ -273,17 +310,6 @@ class IdleState implements VendingState {
         return this;
     }
 
-    @Override
-    public VendingState cancelTransaction(VendingMachine machine) {
-        System.out.println("No transaction to cancel in Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState outOfStockState(VendingMachine machine) {
-        System.out.println("Cannot transition to Out of Stock State from Idle State.");
-        return this;
-    }
 }
 
 class SelectingProductState implements VendingState{
@@ -323,17 +349,6 @@ class SelectingProductState implements VendingState{
         return this;
     }
 
-    @Override
-    public VendingState cancelTransaction(VendingMachine machine) {
-        System.out.println("No transaction to cancel in Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState outOfStockState(VendingMachine machine) {
-        System.out.println("Cannot transition to Out of Stock State from Idle State.");
-        return this;
-    }
 }
 class HasPaymentState implements VendingState{
     @Override
@@ -350,25 +365,14 @@ class HasPaymentState implements VendingState{
 
     @Override
     public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Already in Has Payment State. Waiting for product dispensing.");
-        return this;
+        System.out.println("Payment Done . Transitioning to Dispense Product State.");
+        machine.dispenseProducts();
+        return machine.getDispenseProductState();
     }
 
     @Override
     public VendingState dispenseProduct(VendingMachine machine) {
         System.out.println("Dispensing product.");
-        return this;
-    }
-
-    @Override
-    public VendingState cancelTransaction(VendingMachine machine) {
-        System.out.println("No transaction to cancel in Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState outOfStockState(VendingMachine machine) {
-        System.out.println("Cannot transition to Out of Stock State from Idle State.");
         return this;
     }
 }
@@ -398,94 +402,6 @@ class DispenseProductState implements VendingState{
         return this;
     }
 
-    @Override
-    public VendingState cancelTransaction(VendingMachine machine) {
-        System.out.println("No transaction to cancel in Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState outOfStockState(VendingMachine machine) {
-        System.out.println("Cannot transition to Out of Stock State from Idle State.");
-        return this;
-    }
-}
-class OutOfStockState implements VendingState{
-    @Override
-    public VendingState idleState(VendingMachine machine) {
-        System.out.println("Machine is in Idle State. Waiting for customer selection.");
-        return this;
-    }
-
-    @Override
-    public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
-        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
-        machine.addToCart(product, quantity);
-        return machine.getSelectingProductState();
-    }
-
-    @Override
-    public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Cannot transition to Has Payment State from Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState dispenseProduct(VendingMachine machine) {
-        System.out.println("Cannot dispense product from Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState cancelTransaction(VendingMachine machine) {
-        System.out.println("No transaction to cancel in Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState outOfStockState(VendingMachine machine) {
-        System.out.println("Cannot transition to Out of Stock State from Idle State.");
-        return this;
-    }
-}
-
-class CancelTransactionState implements VendingState{
-    @Override
-    public VendingState idleState(VendingMachine machine) {
-        System.out.println("Machine is in Idle State. Waiting for customer selection.");
-        return this;
-    }
-
-    @Override
-    public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
-        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
-        machine.addToCart(product, quantity);
-        return machine.getSelectingProductState();
-    }
-
-    @Override
-    public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Cannot transition to Has Payment State from Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState dispenseProduct(VendingMachine machine) {
-        System.out.println("Cannot dispense product from Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState cancelTransaction(VendingMachine machine) {
-        System.out.println("No transaction to cancel in Idle State.");
-        return this;
-    }
-
-    @Override
-    public VendingState outOfStockState(VendingMachine machine) {
-        System.out.println("Cannot transition to Out of Stock State from Idle State.");
-        return this;
-    }
 }
 public class VendingMachinePrac {
     public static void main(String[] args)
