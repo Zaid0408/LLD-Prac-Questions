@@ -328,7 +328,7 @@ public class MusicPlayerPrac {
         private PlaybackStrategyFactory factory;
         private boolean isOnline;
         // PlaybackStrategyFactory decides the which Strategy to be followed while streaming , online or offline 
-        // Please check all the classes to get to know the ful picture , Strategy is used in the Play command reciever only . 
+        // Please check all the classes to get to know the full picture , Strategy is used in the Play command reciever only . 
         public Play(PlaybackStrategyFactory factory, boolean isOnline) {
             this.factory = factory;
             this.isOnline = isOnline;
