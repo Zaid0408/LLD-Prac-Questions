@@ -157,6 +157,303 @@ class PaymentStrategyFactory{
 
 }
 
+interface VendingState {
+    VendingState idleState(VendingMachine machine);
+    VendingState addProductState(VendingMachine machine, Product product, int quantity);
+    VendingState hasPaymentState(VendingMachine machine);
+    VendingState dispenseProduct(VendingMachine machine);
+    VendingState cancelTransaction(VendingMachine machine);
+    VendingState outOfStockState(VendingMachine machine);
+}
+
+class VendingMachine{
+    private VendingState currentState;
+    private Inventory inventory;
+    private Cart cart;
+    private PaymentStrategyFactory paymentStrategyFactory;
+
+    private VendingState idleState;
+    private VendingState addProductState;
+    private VendingState hasPaymentState;
+    private VendingState dispenseProductState;
+    private VendingState cancelTransactionState;
+    private VendingState outOfStockState;
+
+    public VendingMachine(Inventory inventory, PaymentStrategy paymentStrategy) {
+        this.inventory = inventory;
+        this.cart = new Cart();
+        this.paymentStrategyFactory = new PaymentStrategyFactory(paymentStrategy);
+
+        this.idleState = new IdleState();
+        this.addProductState = new AddProductState();
+        this.hasPaymentState = new HasPaymentState();
+        this.dispenseProductState = new DispenseProductState();
+        this.cancelTransactionState = new CancelTransactionState();
+        this.outOfStockState = new OutOfStockState();
+
+        this.currentState = idleState; // Initial state is Idle
+    }
+    VendingState getCurrentState() {
+        return currentState;
+    }
+    VendingState getIdleState() {
+        return idleState;
+    }
+    VendingState getAddProductState() {
+        return addProductState;
+    }
+    VendingState getHasPaymentState() {
+        return hasPaymentState;
+    }
+    VendingState getDispenseProductState() {
+        return dispenseProductState;
+    }
+    VendingState getCancelTransactionState() {
+        return cancelTransactionState;
+    }
+    void setState(VendingState state) {
+        this.currentState = state;
+    }
+    void addCartState(Product product, int quantity) {
+        currentState.addProductState(this, product, quantity);
+    }
+    void addToCart(Product product, int quantity) {
+        cart.addItem(product, quantity);
+    }
+
+
+}
+
+class IdleState implements VendingState {
+    @Override
+    public VendingState idleState(VendingMachine machine) {
+        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        return this;
+    }
+
+    @Override
+    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+        machine.addToCart(product, quantity);
+        return machine.getAddProductState();
+    }
+
+    @Override
+    public VendingState hasPaymentState(VendingMachine machine) {
+        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState dispenseProduct(VendingMachine machine) {
+        System.out.println("Cannot dispense product from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState cancelTransaction(VendingMachine machine) {
+        System.out.println("No transaction to cancel in Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState outOfStockState(VendingMachine machine) {
+        System.out.println("Cannot transition to Out of Stock State from Idle State.");
+        return this;
+    }
+}
+
+class AddProductState implements VendingState{
+    @Override
+    public VendingState idleState(VendingMachine machine) {
+        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        return this;
+    }
+
+    @Override
+    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+        machine.addToCart(product, quantity);
+        return machine.getAddProductState();
+    }
+
+    @Override
+    public VendingState hasPaymentState(VendingMachine machine) {
+        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState dispenseProduct(VendingMachine machine) {
+        System.out.println("Cannot dispense product from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState cancelTransaction(VendingMachine machine) {
+        System.out.println("No transaction to cancel in Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState outOfStockState(VendingMachine machine) {
+        System.out.println("Cannot transition to Out of Stock State from Idle State.");
+        return this;
+    }
+}
+class HasPaymentState implements VendingState{
+    @Override
+    public VendingState idleState(VendingMachine machine) {
+        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        return this;
+    }
+
+    @Override
+    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+        machine.addToCart(product, quantity);
+        return machine.getAddProductState();
+    }
+
+    @Override
+    public VendingState hasPaymentState(VendingMachine machine) {
+        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState dispenseProduct(VendingMachine machine) {
+        System.out.println("Cannot dispense product from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState cancelTransaction(VendingMachine machine) {
+        System.out.println("No transaction to cancel in Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState outOfStockState(VendingMachine machine) {
+        System.out.println("Cannot transition to Out of Stock State from Idle State.");
+        return this;
+    }
+}
+class DispenseProductState implements VendingState{
+    @Override
+    public VendingState idleState(VendingMachine machine) {
+        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        return this;
+    }
+
+    @Override
+    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+        machine.addToCart(product, quantity);
+        return machine.getAddProductState();
+    }
+
+    @Override
+    public VendingState hasPaymentState(VendingMachine machine) {
+        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState dispenseProduct(VendingMachine machine) {
+        System.out.println("Cannot dispense product from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState cancelTransaction(VendingMachine machine) {
+        System.out.println("No transaction to cancel in Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState outOfStockState(VendingMachine machine) {
+        System.out.println("Cannot transition to Out of Stock State from Idle State.");
+        return this;
+    }
+}
+class OutOfStockState implements VendingState{
+    @Override
+    public VendingState idleState(VendingMachine machine) {
+        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        return this;
+    }
+
+    @Override
+    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+        machine.addToCart(product, quantity);
+        return machine.getAddProductState();
+    }
+
+    @Override
+    public VendingState hasPaymentState(VendingMachine machine) {
+        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState dispenseProduct(VendingMachine machine) {
+        System.out.println("Cannot dispense product from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState cancelTransaction(VendingMachine machine) {
+        System.out.println("No transaction to cancel in Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState outOfStockState(VendingMachine machine) {
+        System.out.println("Cannot transition to Out of Stock State from Idle State.");
+        return this;
+    }
+}
+
+class CancelTransactionState implements VendingState{
+    @Override
+    public VendingState idleState(VendingMachine machine) {
+        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        return this;
+    }
+
+    @Override
+    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+        machine.addToCart(product, quantity);
+        return machine.getAddProductState();
+    }
+
+    @Override
+    public VendingState hasPaymentState(VendingMachine machine) {
+        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState dispenseProduct(VendingMachine machine) {
+        System.out.println("Cannot dispense product from Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState cancelTransaction(VendingMachine machine) {
+        System.out.println("No transaction to cancel in Idle State.");
+        return this;
+    }
+
+    @Override
+    public VendingState outOfStockState(VendingMachine machine) {
+        System.out.println("Cannot transition to Out of Stock State from Idle State.");
+        return this;
+    }
+}
 public class VendingMachinePrac {
     public static void main(String[] args)
     {
