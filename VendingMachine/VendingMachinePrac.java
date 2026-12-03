@@ -96,12 +96,13 @@ class Inventory{
 
 class Cart{
     private Map<Product, Integer> items; // Map of product to quantity
-    private double total=0.0;
+    // This map is incorrect because we are using Product as key and Product is not immutable and also we are not overriding equals and hashcode methods in Product class. 
+    // So , we will use Inventory class to check the availability of product in inventory and then add it to cart.
     private Inventory inventory;
 
-    public Cart() {
+    public Cart(Inventory inventory) {
         this.items = new HashMap<>();
-        this.inventory = new Inventory();
+        this.inventory = inventory;
     }
     void addItem(Product product, int quantity) {
         if (!inventory.checkAvailablity(product, quantity)) {
@@ -129,7 +130,7 @@ class Cart{
         inventory.addProduct(product, quantity); // Return the removed quantity back to inventory
     }
     double calculateTotal(){
-        
+        double total=0.0;
         for(Map.Entry<Product,Integer> ent: items.entrySet())
         {
             if(!inventory.checkAvailablity(ent.getKey(), ent.getValue()))
@@ -160,8 +161,7 @@ class CashPaymentStrategy implements PaymentStrategy{
     {
         // Implement cash payment logic here
         System.out.println("Processing cash payment of amount: " + amount);
-        System.out.println("Returning the change if any");
-        System.out.println("Payment successful");
+        System.out.println("Cash payment accepted.");
         return true; // Assume payment is successful
     }
 }
@@ -172,15 +172,14 @@ class CardPaymentStrategy implements PaymentStrategy{
     {
         // Implement card payment logic here
         System.out.println("Processing card payment of amount: " + amount);
-        System.out.println("Returning the change if any");
-        System.out.println("Payment successful");
+        System.out.println("Card payment approved.");
         return true; // Assume payment is successful
     }
 }
 
-class PaymentStrategyFactory{
+class PaymentProcessor{
     private PaymentStrategy instance;
-    public PaymentStrategyFactory(PaymentStrategy strategy)
+    public PaymentProcessor(PaymentStrategy strategy)
     {
         this.instance=strategy;
     }
@@ -211,7 +210,7 @@ class VendingMachine{
     private VendingState currentState;
     private Inventory inventory;
     private Cart cart;
-    private PaymentStrategyFactory paymentStrategyFactory;
+    private PaymentProcessor paymentProcessor;
 
     private VendingState idleState;
     private VendingState selectingProductState;
@@ -220,8 +219,8 @@ class VendingMachine{
 
     public VendingMachine(Inventory inventory, PaymentStrategy paymentStrategy) {
         this.inventory = inventory;
-        this.cart = new Cart();
-        this.paymentStrategyFactory = new PaymentStrategyFactory(paymentStrategy);
+        this.cart = new Cart(inventory);
+        this.paymentProcessor = new PaymentProcessor(paymentStrategy);
 
         this.idleState = new IdleState();
         this.selectingProductState = new SelectingProductState();
@@ -248,26 +247,29 @@ class VendingMachine{
     void setState(VendingState state) {
         this.currentState = state;
     }
+    void idleState() {
+        currentState= currentState.idleState(this);
+    }
     void selectingProductState(Product product, int quantity) {
-        currentState.selectingProductState(this, product, quantity);
+        currentState= currentState.selectingProductState(this, product, quantity);
     }
     void addToCart(Product product, int quantity) {
         cart.addItem(product, quantity);
     }
 
     void hasPaymentState() {
-        currentState.hasPaymentState(this);
+        currentState= currentState.hasPaymentState(this);
     }
     boolean processPayment() {
         double totalAmount = cart.calculateTotal();
         if(totalAmount <= 0) {
             throw new IllegalStateException("Cart is empty or total amount is invalid");
         }
-        return paymentStrategyFactory.pay(totalAmount);
+        return paymentProcessor.pay(totalAmount);
     }
 
     void dispenseProductState() {
-        currentState.dispenseProduct(this);
+        currentState= currentState.dispenseProduct(this);
     }
     void dispenseProducts()
     {
@@ -278,35 +280,34 @@ class VendingMachine{
             inventory.removeProduct(product, quantity);
             System.out.println("Dispensed " + quantity + " of product " + product.getName());
         }
-        cart = new Cart(); // Reset the cart after dispensing
+        cart = new Cart(inventory); // Reset the cart after dispensing
     }
-
 
 }
 
 class IdleState implements VendingState {
     @Override
     public VendingState idleState(VendingMachine machine) {
-        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        System.out.println("Machine is already in Idle State and is waiting for product selection.");
         return this;
     }
 
     @Override
     public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
-        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+        System.out.println("Product selected. Adding it to the cart and transitioning to Selecting Product State.");
         machine.addToCart(product, quantity);
         return machine.getSelectingProductState();
     }
 
     @Override
     public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        System.out.println("Cannot enter Has Payment State while in Idle State; select a product first.");
         return this;
     }
 
     @Override
     public VendingState dispenseProduct(VendingMachine machine) {
-        System.out.println("Cannot dispense product from Idle State.");
+        System.out.println("Cannot dispense a product while in Idle State; complete selection and payment first.");
         return this;
     }
 
@@ -315,21 +316,21 @@ class IdleState implements VendingState {
 class SelectingProductState implements VendingState{
     @Override
     public VendingState idleState(VendingMachine machine) {
-        System.out.println("Machine is in Add Product State. Cannot transition to Idle State.");
+        System.out.println("Cannot transition to Idle State while a selection is active; the current state remains unchanged.");
         return this;
     }
 
 
     @Override
     public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
-        System.out.println("Customer has selected a product. Was previously in Add Product State but still Transitioning to Add to Cart State.");
+        System.out.println("Another product was selected. Adding it to the cart and remaining in Selecting Product State.");
         machine.addToCart(product, quantity);
         return machine.getSelectingProductState();
     }
 
     @Override
     public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Customer has completed selection. Transitioning to Has Payment State.");
+        System.out.println("Customer requested payment. Processing payment for the selected products.");
         boolean success=machine.processPayment();
         if(success)
         {
@@ -338,14 +339,14 @@ class SelectingProductState implements VendingState{
         }
         else
         {
-            System.out.println("Payment failed. Returning to Idle State.");
+            System.out.println("Payment failed. Transitioning to Idle State.");
             return machine.getIdleState();
         }
     }
 
     @Override
     public VendingState dispenseProduct(VendingMachine machine) {
-        System.out.println("Cannot dispense product from Idle State.");
+        System.out.println("Cannot dispense products while in Selecting Product State; payment must be confirmed first.");
         return this;
     }
 
@@ -353,52 +354,51 @@ class SelectingProductState implements VendingState{
 class HasPaymentState implements VendingState{
     @Override
     public VendingState idleState(VendingMachine machine) {
-        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        System.out.println("Cannot return to Idle State before the paid products have been dispensed.");
         return this;
     }
 
     @Override
     public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
-        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+        System.out.println("Cannot change the cart after payment has been accepted; waiting for a dispense request.");
         return this;
     }
 
     @Override
     public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Payment Done . Transitioning to Dispense Product State.");
-        machine.dispenseProducts();
-        return machine.getDispenseProductState();
+        System.out.println("Payment has already been confirmed. Waiting for the customer to request dispensing.");
+        return this; 
     }
 
     @Override
     public VendingState dispenseProduct(VendingMachine machine) {
-        System.out.println("Dispensing product.");
-        return this;
+        System.out.println("Customer requested dispensing. Dispensing the purchased products and transitioning to Dispense Product State.");
+        machine.dispenseProducts();
+        return machine.getDispenseProductState();
     }
 }
 class DispenseProductState implements VendingState{
     @Override
     public VendingState idleState(VendingMachine machine) {
-        System.out.println("Machine is in Idle State. Waiting for customer selection.");
-        return this;
+        System.out.println("Dispensing is complete. Transitioning to Idle State for the next customer.");
+        return machine.getIdleState();
     }
 
     @Override
     public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
-        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
-        machine.addToCart(product, quantity);
-        return machine.getSelectingProductState();
+        System.out.println("Cannot select another product while dispensing; remaining in Dispense Product State.");
+        return this;
     }
 
     @Override
     public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        System.out.println("Cannot return to Has Payment State after dispensing; remaining in Dispense Product State.");
         return this;
     }
 
     @Override
     public VendingState dispenseProduct(VendingMachine machine) {
-        System.out.println("Cannot dispense product from Idle State.");
+        System.out.println("Products have already been dispensed; remain in Dispense Product State until returning to Idle State.");
         return this;
     }
 
