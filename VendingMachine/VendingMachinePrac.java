@@ -107,6 +107,10 @@ class Cart{
         {
             total += ent.getKey().getPrice() * ent.getValue();
         }
+        if(total<=0.0){
+            System.out.println("Cart is empty or total amount is invalid");
+            return -1;
+        }
         return total;
     }
 }
@@ -155,11 +159,16 @@ class PaymentStrategyFactory{
         this.instance=strategy;
     }
 
+    public boolean pay(double amount)
+    {
+        return this.instance.pay(amount);
+    }
+
 }
 
 interface VendingState {
     VendingState idleState(VendingMachine machine);
-    VendingState addProductState(VendingMachine machine, Product product, int quantity);
+    VendingState selectingProductState(VendingMachine machine, Product product, int quantity);
     VendingState hasPaymentState(VendingMachine machine);
     VendingState dispenseProduct(VendingMachine machine);
     VendingState cancelTransaction(VendingMachine machine);
@@ -173,7 +182,7 @@ class VendingMachine{
     private PaymentStrategyFactory paymentStrategyFactory;
 
     private VendingState idleState;
-    private VendingState addProductState;
+    private VendingState selectingProductState;
     private VendingState hasPaymentState;
     private VendingState dispenseProductState;
     private VendingState cancelTransactionState;
@@ -185,7 +194,7 @@ class VendingMachine{
         this.paymentStrategyFactory = new PaymentStrategyFactory(paymentStrategy);
 
         this.idleState = new IdleState();
-        this.addProductState = new AddProductState();
+        this.selectingProductState = new SelectingProductState();
         this.hasPaymentState = new HasPaymentState();
         this.dispenseProductState = new DispenseProductState();
         this.cancelTransactionState = new CancelTransactionState();
@@ -199,8 +208,8 @@ class VendingMachine{
     VendingState getIdleState() {
         return idleState;
     }
-    VendingState getAddProductState() {
-        return addProductState;
+    VendingState getSelectingProductState() {
+        return selectingProductState;
     }
     VendingState getHasPaymentState() {
         return hasPaymentState;
@@ -211,14 +220,28 @@ class VendingMachine{
     VendingState getCancelTransactionState() {
         return cancelTransactionState;
     }
+    VendingState getOutOfStockState() {
+        return outOfStockState;
+    }
     void setState(VendingState state) {
         this.currentState = state;
     }
-    void addCartState(Product product, int quantity) {
-        currentState.addProductState(this, product, quantity);
+    void selectingProductState(Product product, int quantity) {
+        currentState.selectingProductState(this, product, quantity);
     }
     void addToCart(Product product, int quantity) {
         cart.addItem(product, quantity);
+    }
+
+    void hasPaymentState() {
+        currentState.hasPaymentState(this);
+    }
+    boolean processPayment() {
+        double totalAmount = cart.calculateTotal();
+        if(totalAmount <= 0) {
+            throw new IllegalStateException("Cart is empty or total amount is invalid");
+        }
+        return paymentStrategyFactory.pay(totalAmount);
     }
 
 
@@ -232,10 +255,10 @@ class IdleState implements VendingState {
     }
 
     @Override
-    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+    public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
         System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
         machine.addToCart(product, quantity);
-        return machine.getAddProductState();
+        return machine.getSelectingProductState();
     }
 
     @Override
@@ -263,24 +286,35 @@ class IdleState implements VendingState {
     }
 }
 
-class AddProductState implements VendingState{
+class SelectingProductState implements VendingState{
     @Override
     public VendingState idleState(VendingMachine machine) {
-        System.out.println("Machine is in Idle State. Waiting for customer selection.");
+        System.out.println("Machine is in Add Product State. Cannot transition to Idle State.");
         return this;
     }
 
+
     @Override
-    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
-        System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
+    public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
+        System.out.println("Customer has selected a product. Was previously in Add Product State but still Transitioning to Add to Cart State.");
         machine.addToCart(product, quantity);
-        return machine.getAddProductState();
+        return machine.getSelectingProductState();
     }
 
     @Override
     public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Cannot transition to Has Payment State from Idle State.");
-        return this;
+        System.out.println("Customer has completed selection. Transitioning to Has Payment State.");
+        boolean success=machine.processPayment();
+        if(success)
+        {
+            System.out.println("Payment successful. Transitioning to Has Payment State.");
+            return machine.getHasPaymentState();
+        }
+        else
+        {
+            System.out.println("Payment failed. Returning to Idle State.");
+            return machine.getIdleState();
+        }
     }
 
     @Override
@@ -309,21 +343,20 @@ class HasPaymentState implements VendingState{
     }
 
     @Override
-    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+    public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
         System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
-        machine.addToCart(product, quantity);
-        return machine.getAddProductState();
+        return this;
     }
 
     @Override
     public VendingState hasPaymentState(VendingMachine machine) {
-        System.out.println("Cannot transition to Has Payment State from Idle State.");
+        System.out.println("Already in Has Payment State. Waiting for product dispensing.");
         return this;
     }
 
     @Override
     public VendingState dispenseProduct(VendingMachine machine) {
-        System.out.println("Cannot dispense product from Idle State.");
+        System.out.println("Dispensing product.");
         return this;
     }
 
@@ -347,10 +380,10 @@ class DispenseProductState implements VendingState{
     }
 
     @Override
-    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+    public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
         System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
         machine.addToCart(product, quantity);
-        return machine.getAddProductState();
+        return machine.getSelectingProductState();
     }
 
     @Override
@@ -385,10 +418,10 @@ class OutOfStockState implements VendingState{
     }
 
     @Override
-    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+    public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
         System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
         machine.addToCart(product, quantity);
-        return machine.getAddProductState();
+        return machine.getSelectingProductState();
     }
 
     @Override
@@ -424,10 +457,10 @@ class CancelTransactionState implements VendingState{
     }
 
     @Override
-    public VendingState addProductState(VendingMachine machine,Product product, int quantity) {
+    public VendingState selectingProductState(VendingMachine machine,Product product, int quantity) {
         System.out.println("Customer has selected a product. Transitioning to Add to Cart State.");
         machine.addToCart(product, quantity);
-        return machine.getAddProductState();
+        return machine.getSelectingProductState();
     }
 
     @Override
