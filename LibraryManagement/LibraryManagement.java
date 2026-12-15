@@ -211,12 +211,47 @@ One additional clarification: a book and a physical book copy are different thin
             this.name = name;
             this.authorId = Idgenerator.generateAuthorid();
         }
+
+        public String getAutherName()
+        {
+            return this.name;
+        }
+        public long getAutherId()
+        {
+            return this.authorId;
+        }
+    }
+
+    class User{
+        private long id;
+        private String name;
+        private int booksBorrowed;
+
+        public User(long id, String name,int booksBow)
+        {
+            this.id=id; this.name=name; this.booksBorrowed=booksBow;
+        }
+        public String getUserName()
+        {
+            return this.name;
+        }
+        public long getUserId()
+        {
+            return this.id;
+        }
+        public int getBooksNumber()
+        {
+            return this.booksBorrowed;
+        }
     }
 
     class LibraryManager{
+        // Flow is Search for book -> then get the copy 
         private final static int overduePricePerDay=5;
         private final static int maxDuration=14;
-        private List<Book> books;
+        private TreeMap<String,List<Book>> books;
+        private List<BookCopy> copyBooks;
+
     }
 public class LibraryManagement {
 
