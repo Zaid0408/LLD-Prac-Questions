@@ -1,0 +1,228 @@
+package LibraryManagement;
+
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.*;
+
+/*
+Problem 5: Library Management System
+Beginner level
+Problem statement
+
+Design a Library Management System that allows members to search for books, borrow books, and return borrowed books.
+
+The system should manage the library's book collection, track which books are available, and enforce borrowing rules.
+Initial requirements
+1. The library should maintain a collection of books.
+2. Members should be able to search for books.
+3. Members should be able to borrow available books.
+4. Members should be able to return borrowed books.
+5. The system should track book availability.
+6. The system should enforce borrowing limits and borrowing durations.
+7. The system should calculate fines for overdue books.
+Out of scope for now
+- Multiple library branches.
+- Online payments.
+- Authentication and authorization.
+- Database persistence.
+- Notifications and reminders.
+
+Clarifying questions 
+
+1. How does book inventory work?
+We have a fixed collection of physical book copies.
+- The library can have multiple copies of the same book.
+- Each copy has its own unique ID.
+- When a member borrows a copy, that copy becomes unavailable.
+- When the member returns it, it becomes available again.
+- Admins can add new copies to the library.
+For now, no purchasing books or selling books.
+
+2. Borrowing or purchasing?
+Only borrowing and returning.
+Members cannot purchase books. This is a library rental/borrowing system.
+
+3. Fines and payments
+Yes, fines apply when a book is returned late.
+Let's establish these rules:
+- Borrowing duration: 14 days.
+- Fine: ₹5 per day overdue.
+- Fine is calculated when the book is returned.
+- Members must pay outstanding fines before borrowing another book.
+- Payment methods: Cash, UPI, and Card.
+Use the Strategy pattern for payment methods. You don't need to implement actual payment gateways; assume each strategy processes the payment and returns success or failure.
+
+4. Borrowing limits and durations
+Use these initial rules:
+Rule	                                        Limit
+Maximum books per member	                      3
+Borrowing duration	                            14 days
+Fine per overdue day	                        ₹5
+Borrowing when fine is unpaid	                Not allowed
+
+A member cannot borrow more than three books at a time.
+
+5. Book genres/categories
+Yes, books should have categories.
+
+Keep it simple with an enum:
+- FICTION
+- NON_FICTION
+- SCIENCE
+- HISTORY
+- TECHNOLOGY
+- OTHER
+No need to create separate classes for each genre.
+
+6. Search functionality
+Support these three search options:
+1. Search by book title.
+2. Search by author.
+3. Search by genre/category.
+Search should return matching books, including their availability.
+
+For example, searching for Harry Potter should return the matching book records and indicate how many copies are available.
+Final agreed scope
+Requirements locked
+Feature	Included
+Add books/copies	Yes
+Register members	Yes
+Search by title, author, genre	Yes
+Borrow books	Yes
+Return books	Yes
+Track individual copies	Yes
+Borrowing limits	Yes
+Overdue fines	Yes
+Cash/UPI/Card payments	Yes — Strategy
+Book purchasing	No
+Multiple branches	No
+One additional clarification: a book and a physical book copy are different things. For example, the library may have five physical copies of the same book. A member borrows one particular copy, not the abstract book itself.
+*/
+
+
+
+
+    class Idgenerator{ // Remeber this pattern for id generation , it is thread safe and can be used in distributed systems as well.
+        private static AtomicLong bookCounter = new AtomicLong(0);
+        private static AtomicLong copyCounter = new AtomicLong(0);
+        private static AtomicLong authorCounter =new AtomicLong(0);
+        public static long generateBookId() {
+            return bookCounter.incrementAndGet();
+        }
+        public static long generateCopyId() {
+            return copyCounter.incrementAndGet();
+        }
+        public static long generateAuthorid()
+        {
+            return authorCounter.incrementAndGet();
+        }
+
+    }
+    enum Genre{
+        FICTION,NON_FICTION,SCIENCE,HISTORY,TECHNOLOGY,OTHER
+    }
+
+    class Book{
+        private String title;
+        private String author;
+        private Genre genre;
+        private long id; // unique identifier for the book
+
+        public Book(long id,String title, String author, Genre genre) {
+            this.id=Idgenerator.generateBookId();
+            this.title = title;
+            this.author = author;
+            this.genre = genre;
+        }
+
+        public String getTitle() {
+            return title;
+        }   
+        public String getAuthor() {
+            return author;
+        }
+        public Genre getGenre() {
+            return genre;
+        }
+        public long getId() {
+            return id;
+        }
+    }
+
+    class BookCopy{
+        private long bookId; // reference to the book's unique ID
+        private long copyId;
+        private double rentAmt;
+        private boolean isAvailable;
+
+        public BookCopy(long bookId, long copyId,double rentAmt)
+        {
+            this.bookId = bookId;
+            this.copyId = Idgenerator.generateCopyId();
+            this.isAvailable = true; // initially, the copy is available
+            this.rentAmt=rentAmt;
+        }
+    }
+
+    // strategy for payment 
+
+    interface PaymentStrategy {
+        boolean pay(int amount);
+    }
+
+    class UPIPayment implements PaymentStrategy {
+        private String upiId;
+        public UPIPayment(String upiId) {
+            this.upiId = upiId;
+        }
+        @Override
+        public boolean pay(int amount) {
+            System.out.println("Processing UPI payment of " + amount + " using UPI ID: " + upiId);
+            return true; // Assume payment is successful
+        }
+    }
+
+    class CreditCardPayment implements PaymentStrategy {
+        private String cardNumber;
+        public CreditCardPayment(String cardNumber) {
+            this.cardNumber = cardNumber;
+        }
+        @Override
+        public boolean pay(int amount) {
+            System.out.println("Processing credit card payment of " + amount + " using card: " + cardNumber);
+            return true; // Assume payment is successful
+        }
+    }
+
+    class PaymentProcessor {
+        private PaymentStrategy paymentStrategy;
+        public PaymentProcessor(PaymentStrategy paymentStrategy) {
+            this.paymentStrategy = paymentStrategy;
+        }
+        public boolean processPayment(int amount) {
+            return paymentStrategy.pay(amount);
+        }
+    }
+
+    class Author{
+        private String name;
+        private long authorId;
+        
+        public Author(String name, long authorId) {
+            this.name = name;
+            this.authorId = Idgenerator.generateAuthorid();
+        }
+    }
+
+    class LibraryManager{
+        private final static int overduePricePerDay=5;
+        private final static int maxDuration=14;
+        private List<Book> books;
+    }
+public class LibraryManagement {
+
+    public static  void main(String []args)
+    {
+
+    }
+
+}
