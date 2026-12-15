@@ -2,6 +2,7 @@ package LibraryManagement;
 
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.*;
+import java.time.LocalTime;
 
 /*
 Problem 5: Library Management System
@@ -97,9 +98,6 @@ Book purchasing	No
 Multiple branches	No
 One additional clarification: a book and a physical book copy are different things. For example, the library may have five physical copies of the same book. A member borrows one particular copy, not the abstract book itself.
 */
-
-
-
 
     class Idgenerator{ // Remeber this pattern for id generation , it is thread safe and can be used in distributed systems as well.
         private static AtomicLong bookCounter = new AtomicLong(0);
@@ -225,11 +223,11 @@ One additional clarification: a book and a physical book copy are different thin
     class User{
         private long id;
         private String name;
-        private int booksBorrowed;
+        private Map<Long,LocalTime> bookIds;
 
         public User(long id, String name,int booksBow)
         {
-            this.id=id; this.name=name; this.booksBorrowed=booksBow;
+            this.id=id; this.name=name; this.bookIds=new HashMap<>();
         }
         public String getUserName()
         {
@@ -239,20 +237,35 @@ One additional clarification: a book and a physical book copy are different thin
         {
             return this.id;
         }
-        public int getBooksNumber()
+        public void borrowBook(long bookId,LocalTime timeBorrowed)
         {
-            return this.booksBorrowed;
+            if(bookIds.size()==3)
+            {
+                throw new IllegalStateException("User has enough books cannot borrow more!");
+            }
+            if(bookIds.containsKey(bookId))
+            {
+                throw new IllegalStateException("User had already borrowed this book please give new book");
+            }
+            bookIds.put(bookId, timeBorrowed);
         }
     }
 
-    // A tree map DS to imlement a Book search (remeber this opattern for seraching)
-    class BookTreeMap{ 
+    // A tree map DS to imlement a Book search (remember this pattern for searching)
+    // Please mention the time complexity for lookups and insertions for each of the data structure.
+    class BookSearch{ 
         private TreeMap<String,List<Book>> books;
+        private EnumMap<Genre,List<Book>> genreBooks;
+        private Map<String,List<Book>> authors;
         // key is string whihc is the title and not the id, this is because we are doing lookup of Title and not id
         public void insertBook(Book book)
         {
             String key=book.getTitle().toLowerCase();
+            Genre g=book.getGenre();
+            String autherName=book.getAuthor();
             books.computeIfAbsent(key, k-> new ArrayList<>()).add(book);// insert the book if not present with this title
+            genreBooks.computeIfAbsent(g, k -> new ArrayList<>()).add(book);
+            authors.computeIfAbsent(autherName, k-> new ArrayList<>()).add(book);
         }
         public List<Book> searchByPrefix(String prefix)
         {
@@ -266,14 +279,32 @@ One additional clarification: a book and a physical book copy are different thin
             }
             return res;
         }
+        public List<Book> searchByGenre(Genre g)
+        {
+            List<Book> books=genreBooks.get(g);
+            return books;
+        }
+        public List<Book> searchByAuthorname(String autherName)
+        {
+            List<Book> books=authors.get(autherName);
+            return books;
+        }
     }
 
     class LibraryManager{
-        // Flow is Search for book -> then get the copy 
+        // Flow is Search for book -> then get the copy -> Book if available -> Add to user Account -> 
+        // if limit is fine -> Allow to borrow -> while returning check the difference 
         private final static int overduePricePerDay=5;
         private final static int maxDuration=14;
-       
+        private BookSearch bookSearch;
         private List<BookCopy> copyBooks;
+
+        public LibraryManager()
+        {
+            bookSearch=new BookSearch();
+            copyBooks=new ArrayList<>();
+        }
+        
 
     }
 public class LibraryManagement {
