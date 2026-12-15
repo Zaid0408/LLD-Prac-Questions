@@ -245,11 +245,34 @@ One additional clarification: a book and a physical book copy are different thin
         }
     }
 
+    // A tree map DS to imlement a Book search (remeber this opattern for seraching)
+    class BookTreeMap{ 
+        private TreeMap<String,List<Book>> books;
+        // key is string whihc is the title and not the id, this is because we are doing lookup of Title and not id
+        public void insertBook(Book book)
+        {
+            String key=book.getTitle().toLowerCase();
+            books.computeIfAbsent(key, k-> new ArrayList<>()).add(book);// insert the book if not present with this title
+        }
+        public List<Book> searchByPrefix(String prefix)
+        {
+            String startKey=prefix.toLowerCase();
+            String endKey=startKey+ Character.MAX_VALUE;
+
+            List<Book> res=new ArrayList<>();
+            for(List<Book> bookList:books.subMap(startKey,true,endKey,true).values())
+            {
+                res.addAll(bookList);
+            }
+            return res;
+        }
+    }
+
     class LibraryManager{
         // Flow is Search for book -> then get the copy 
         private final static int overduePricePerDay=5;
         private final static int maxDuration=14;
-        private TreeMap<String,List<Book>> books;
+       
         private List<BookCopy> copyBooks;
 
     }
