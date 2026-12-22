@@ -2,7 +2,7 @@ package LibraryManagement;
 
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.*;
-import java.security.KeyStore.Entry;
+import java.time.Duration;
 import java.time.LocalTime;
 
 /*
@@ -167,12 +167,14 @@ One additional clarification: a book and a physical book copy are different thin
         }
 
         public boolean getAvailability() { return isAvailable;}
+        public long getId(){ return copyId;}
+        public long getBookIdForCopy() { return bookId;}
     }
 
     // strategy for payment 
 
     interface PaymentStrategy {
-        boolean pay(int amount);
+        boolean pay(double amount);
     }
 
     class UPIPayment implements PaymentStrategy {
@@ -181,7 +183,7 @@ One additional clarification: a book and a physical book copy are different thin
             this.upiId = upiId;
         }
         @Override
-        public boolean pay(int amount) {
+        public boolean pay(double amount) {
             System.out.println("Processing UPI payment of " + amount + " using UPI ID: " + upiId);
             return true; // Assume payment is successful
         }
@@ -193,7 +195,7 @@ One additional clarification: a book and a physical book copy are different thin
             this.cardNumber = cardNumber;
         }
         @Override
-        public boolean pay(int amount) {
+        public boolean pay(double amount) {
             System.out.println("Processing credit card payment of " + amount + " using card: " + cardNumber);
             return true; // Assume payment is successful
         }
@@ -204,7 +206,7 @@ One additional clarification: a book and a physical book copy are different thin
         public PaymentProcessor(PaymentStrategy paymentStrategy) {
             this.paymentStrategy = paymentStrategy;
         }
-        public boolean processPayment(int amount) {
+        public boolean processPayment(double amount) {
             return paymentStrategy.pay(amount);
         }
     }
@@ -231,11 +233,11 @@ One additional clarification: a book and a physical book copy are different thin
     class User{
         private long id;
         private String name;
-        private Map<Long,LocalTime> bookIds;
+        private Map<Long,LocalTime> bookCopyIds;
 
         public User(long id, String name,int booksBow)
         {
-            this.id=id; this.name=name; this.bookIds=new HashMap<>();
+            this.id=id; this.name=name; this.bookCopyIds=new HashMap<>();
         }
         public String getUserName()
         {
@@ -245,17 +247,29 @@ One additional clarification: a book and a physical book copy are different thin
         {
             return this.id;
         }
-        public void borrowBook(long bookId,LocalTime timeBorrowed)
+
+        public void borrowBook(long bookCopyId,LocalTime timeBorrowed)
         {
-            if(bookIds.size()==3)
+            if(bookCopyIds.size()==3)
             {
                 throw new IllegalStateException("User has enough books cannot borrow more!");
             }
-            if(bookIds.containsKey(bookId))
+            if(bookCopyIds.containsKey(bookCopyId))
             {
                 throw new IllegalStateException("User had already borrowed this book please give new book");
             }
-            bookIds.put(bookId, timeBorrowed);
+            bookCopyIds.put(bookCopyId, timeBorrowed);
+        }
+        public Duration returnBook(long bookCopyId,LocalTime timeReturned)
+        {
+            if(!bookCopyIds.containsKey(bookCopyId))
+            {
+                throw new IllegalStateException("User had already borrowed this book please give new book");
+            }
+            LocalTime borrowedLocalTime=bookCopyIds.get(bookCopyId);
+            Duration elapsed= Duration.between(borrowedLocalTime, timeReturned);
+            bookCopyIds.remove(bookCopyId);
+            return elapsed;
         }
     }
 
@@ -337,6 +351,11 @@ One additional clarification: a book and a physical book copy are different thin
             return true;
         }
 
+        public Book searchBookById(long bookId)
+        {
+            return books.get(bookId);
+        }
+
 
     }
 
@@ -390,7 +409,7 @@ One additional clarification: a book and a physical book copy are different thin
         }
         // The helper works with the TreeMap, EnumMap, and ordinary Map because all implement Map<K, List<Book>>. 
         // It removes by book ID 
-        private <K> boolean removeFromIndex( Map<K, List<Book>> index, K key, long bookId) 
+        private <K> boolean removeFromIndex(Map<K, List<Book>> index, K key, long bookId) 
         {
             List<Book> matchingBooks = index.get(key);
             if (matchingBooks == null) {
@@ -405,18 +424,66 @@ One additional clarification: a book and a physical book copy are different thin
     }
 
     class LibraryManager{
-        // Flow is Search for book -> then get the copy -> Book if available -> Add to user Account -> 
-        // if limit is fine -> Allow to borrow -> while returning check the difference 
-        private final static int overduePricePerDay=5;
-        private final static int maxDuration=14;
+        private final static double overduePricePerDay=5.00;
+        private final static long maxDuration=14;
         private BookSearch bookSearch;
-        private List<BookCopy> copyBooks;
+        private Inventory inventory;
 
         public LibraryManager()
         {
             bookSearch=new BookSearch();
-            copyBooks=new ArrayList<>();
+            inventory=new Inventory();
         }
+        public void addBookToInventory(Book book){ inventory.addBook(book); }
+        public void removeBookFromInventory(Book book) { inventory.removeBook(book);}
+
+        public void borrowBook(BookCopy bookCopy,User user)
+        {
+            long bookId=bookCopy.getBookIdForCopy();
+            long copyId=bookCopy.getId();
+            boolean borrow=inventory.removeBookCopy(bookId, copyId);
+            if(borrow)
+            {
+                LocalTime time =LocalTime.now();
+                try {
+                    user.borrowBook(copyId, time);
+                } catch (IllegalStateException e) {
+                    System.out.println("User is unable to borrow book");
+                }
+               
+            }
+            else{
+                System.out.println("Cannot borror book from inventory");
+            }
+        }
+        public void addBookAfterBorrowing(BookCopy bookCopy, User user)
+        {
+            // To get metadta for booking and fine collection :
+            // 1 get all ids
+            long bookId=bookCopy.getBookIdForCopy();
+            long copyId=bookCopy.getId();
+            // get the actual Book to determine the rent amt under 14 days
+            Book book=inventory.searchBookById(bookId);
+            double rent=book.getAmt();
+
+            // duration and removing the book from the user
+            Duration elapsed= user.returnBook(copyId,LocalTime.now());
+            long days=elapsed.toDays();
+            if (!elapsed.minusDays(days).isZero()) {
+                days++; // increment the day if used for more extra hours
+                // example if rented for 2 days and 5 hours charge for 3 days
+            }
+            if(days>maxDuration)
+            {
+                rent = rent + (days-maxDuration)*overduePricePerDay;
+                // confirm if this is not lossy conversion
+            }
+
+
+
+
+        }
+
         
 
     }
