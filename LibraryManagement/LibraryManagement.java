@@ -2,6 +2,7 @@ package LibraryManagement;
 
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.*;
+import java.security.KeyStore.Entry;
 import java.time.LocalTime;
 
 /*
@@ -124,12 +125,14 @@ One additional clarification: a book and a physical book copy are different thin
         private String author;
         private Genre genre;
         private long id; // unique identifier for the book
+        private double rentAmt;
 
-        public Book(long id,String title, String author, Genre genre) {
+        public Book(long id,String title, String author, Genre genre, double rentAmt) {
             this.id=Idgenerator.generateBookId();
             this.title = title;
             this.author = author;
             this.genre = genre;
+            this.rentAmt=rentAmt;
         }
 
         public String getTitle() {
@@ -144,21 +147,26 @@ One additional clarification: a book and a physical book copy are different thin
         public long getId() {
             return id;
         }
+        public double getAmt()
+        {
+            return rentAmt;
+        }
     }
 
     class BookCopy{
         private long bookId; // reference to the book's unique ID
         private long copyId;
-        private double rentAmt;
+        
         private boolean isAvailable;
 
-        public BookCopy(long bookId, long copyId,double rentAmt)
+        public BookCopy(long bookId, long copyId)
         {
             this.bookId = bookId;
-            this.copyId = Idgenerator.generateCopyId();
+            this.copyId = copyId;
             this.isAvailable = true; // initially, the copy is available
-            this.rentAmt=rentAmt;
         }
+
+        public boolean getAvailability() { return isAvailable;}
     }
 
     // strategy for payment 
@@ -251,6 +259,87 @@ One additional clarification: a book and a physical book copy are different thin
         }
     }
 
+    // Inventory class to store the book and its copy
+
+    class Inventory{
+        private Map<Long,Map<Long,BookCopy>> bookCopies;
+        // key: book_id and value is a map of <bookCopyId,BookCopy>
+        private Map<Long,Book> books;
+        private BookSearch bookSearch;
+        // key: bookId and value is Book Object.
+        Inventory()
+        {
+            bookCopies=new HashMap<>();
+            books=new HashMap<>();
+            bookSearch=new BookSearch();
+        }
+        // This is mainly for inventory use case where a book can be added especially a new book
+        public void addBook(Book book)
+        {
+            long id=book.getId();
+            long copyId= Idgenerator.generateCopyId();
+            if(!books.containsKey(id))
+            {
+                books.put(id,book);
+                bookSearch.insertBook(book);// add to search dir only when we have the book in iventory
+            }
+            BookCopy bookCopy=new BookCopy(id, copyId);
+            addBookCopy(id, copyId, bookCopy);
+        }
+        // adding a copy of the book or when a user returns the book
+        public void addBookCopy(long id,long copyId,BookCopy bookCopy)
+        {
+            bookCopies.computeIfAbsent(id, bookId-> new HashMap<>()).put(copyId,bookCopy);
+        }
+        public void removeBook(Book book)
+        {
+            long id=book.getId();
+            if(!books.containsKey(id))
+            {
+                System.out.println("Book already not present in inventory...");
+                return;
+            }
+            Map<Long, BookCopy> copiesForBook = bookCopies.get(id);
+            if (copiesForBook == null) {
+                throw new IllegalArgumentException("No copies found for book ID: " + id);
+            }
+
+            for (BookCopy copy : copiesForBook.values()) {
+                if (!copy.getAvailability()) {
+                    throw new IllegalStateException("Book copy is not available.");
+                }
+            }
+            bookCopies.remove(id); // remove all its copies 
+            books.remove(id); // remove book from inventory
+            boolean remove=bookSearch.removeBook(book);
+            System.out.println("Removed book from search status: "+ remove);
+
+        }
+        public boolean removeBookCopy(long bookId, long copyId) {
+            Map<Long, BookCopy> copiesForBook = bookCopies.get(bookId);
+
+            if (copiesForBook == null) {
+                throw new IllegalArgumentException("No copies found for book: " + bookId);
+            }
+            BookCopy copy = copiesForBook.get(copyId);
+            if (copy == null) {
+                throw new IllegalArgumentException("Copy " + copyId + " not found for book " + bookId);
+            }
+
+            if (!copy.getAvailability()) {
+                throw new IllegalStateException("Cannot remove a borrowed copy: " + copyId);
+            }
+            copiesForBook.remove(copyId);
+            if (copiesForBook.isEmpty()) {
+                bookCopies.remove(bookId);
+            }
+            System.out.println("Removed copy " + copyId + " of book " + bookId);
+            return true;
+        }
+
+
+    }
+
     // A tree map DS to imlement a Book search (remember this pattern for searching)
     // Please mention the time complexity for lookups and insertions for each of the data structure.
     class BookSearch{ 
@@ -288,6 +377,30 @@ One additional clarification: a book and a physical book copy are different thin
         {
             List<Book> books=authors.get(autherName);
             return books;
+        }
+        // remove book from searching options 
+        public boolean removeBook(Book book)
+        {
+            long id=book.getId();
+            boolean removeFromTitle= removeFromIndex(books, book.getTitle(), id);
+            boolean removeFromGenre= removeFromIndex(genreBooks, book.getGenre(), id);
+            boolean removeFromAuthor= removeFromIndex(authors, book.getAuthor(), id);
+
+            return removeFromAuthor || removeFromGenre || removeFromTitle;
+        }
+        // The helper works with the TreeMap, EnumMap, and ordinary Map because all implement Map<K, List<Book>>. 
+        // It removes by book ID 
+        private <K> boolean removeFromIndex( Map<K, List<Book>> index, K key, long bookId) 
+        {
+            List<Book> matchingBooks = index.get(key);
+            if (matchingBooks == null) {
+                return false;
+            }
+            boolean removed = matchingBooks.removeIf(indexedBook -> indexedBook.getId() == bookId);
+            if (matchingBooks.isEmpty()) {
+                index.remove(key);
+            }
+            return removed;
         }
     }
 
