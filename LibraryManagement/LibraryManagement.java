@@ -373,6 +373,13 @@ One additional clarification: a book and a physical book copy are different thin
         private EnumMap<Genre,List<Book>> genreBooks;
         private Map<String,List<Book>> authors;
         // key is string whihc is the title and not the id, this is because we are doing lookup of Title and not id
+
+        BookSearch()
+        {
+            books=new TreeMap<>();
+            genreBooks= new EnumMap<>(Genre.class);
+            authors = new HashMap<>();
+        }
         public void insertBook(Book book)
         {
             String key=book.getTitle().toLowerCase();
@@ -445,6 +452,33 @@ One additional clarification: a book and a physical book copy are different thin
         }
         public void addBookToInventory(Book book){ inventory.addBook(book); }
         public void removeBookFromInventory(Book book) { inventory.removeBook(book);}
+
+        public void searchByPrefix(String prefix)
+        {
+            List<Book> bookList =bookSearch.searchByPrefix(prefix);
+            System.out.println("Search by prefix results for prefix: "+ prefix);
+            printBooks(bookList);
+        }
+        public void searchByAuthor(String author)
+        {
+            List<Book> bookList =bookSearch.searchByAuthorname(author);
+            System.out.println("Search by Author name: "+ author);
+            printBooks(bookList);
+        }
+        public void searchByGenre(Genre genre)
+        {
+            List<Book> bookList =bookSearch.searchByGenre(genre);
+            System.out.println("Search by Gnere: "+ genre);
+            printBooks(bookList);
+        }
+        public void printBooks(List<Book> books)
+        {
+            System.out.println("The books are:");
+            for(Book b: books)
+            {
+                System.out.println("Book name: "+b.getTitle()+" Author: "+b.getAuthor()+ " Genre: "+b.getGenre()+ " Rent Amt:" +b.getAmt());
+            }
+        }
 
         public void borrowBook(BookCopy bookCopy,User user)
         {
