@@ -3,7 +3,7 @@ package LibraryManagement;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.*;
 import java.time.Duration;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 
 /*
 Problem 5: Library Management System
@@ -203,7 +203,7 @@ One additional clarification: a book and a physical book copy are different thin
 
     class PaymentProcessor {
         private PaymentStrategy paymentStrategy;
-        public PaymentProcessor(PaymentStrategy paymentStrategy) {
+        public void setPaymentProcessor(PaymentStrategy paymentStrategy) {
             this.paymentStrategy = paymentStrategy;
         }
         public boolean processPayment(double amount) {
@@ -233,7 +233,7 @@ One additional clarification: a book and a physical book copy are different thin
     class User{
         private long id;
         private String name;
-        private Map<Long,LocalTime> bookCopyIds;
+        private Map<Long,LocalDateTime> bookCopyIds;
 
         public User(long id, String name,int booksBow)
         {
@@ -248,7 +248,7 @@ One additional clarification: a book and a physical book copy are different thin
             return this.id;
         }
 
-        public void borrowBook(long bookCopyId,LocalTime timeBorrowed)
+        public void borrowBook(long bookCopyId,LocalDateTime timeBorrowed)
         {
             if(bookCopyIds.size()==3)
             {
@@ -260,13 +260,13 @@ One additional clarification: a book and a physical book copy are different thin
             }
             bookCopyIds.put(bookCopyId, timeBorrowed);
         }
-        public Duration returnBook(long bookCopyId,LocalTime timeReturned)
+        public Duration returnBook(long bookCopyId,LocalDateTime timeReturned)
         {
             if(!bookCopyIds.containsKey(bookCopyId))
             {
                 throw new IllegalStateException("User had already borrowed this book please give new book");
             }
-            LocalTime borrowedLocalTime=bookCopyIds.get(bookCopyId);
+            LocalDateTime borrowedLocalTime=bookCopyIds.get(bookCopyId);
             Duration elapsed= Duration.between(borrowedLocalTime, timeReturned);
             bookCopyIds.remove(bookCopyId);
             return elapsed;
@@ -428,6 +428,8 @@ One additional clarification: a book and a physical book copy are different thin
         private final static long maxDuration=14;
         private BookSearch bookSearch;
         private Inventory inventory;
+        private PaymentStrategy paymentStrategy;
+
 
         public LibraryManager()
         {
@@ -444,7 +446,7 @@ One additional clarification: a book and a physical book copy are different thin
             boolean borrow=inventory.removeBookCopy(bookId, copyId);
             if(borrow)
             {
-                LocalTime time =LocalTime.now();
+                LocalDateTime time =LocalDateTime.now();
                 try {
                     user.borrowBook(copyId, time);
                 } catch (IllegalStateException e) {
@@ -467,7 +469,7 @@ One additional clarification: a book and a physical book copy are different thin
             double rent=book.getAmt();
 
             // duration and removing the book from the user
-            Duration elapsed= user.returnBook(copyId,LocalTime.now());
+            Duration elapsed= user.returnBook(copyId,LocalDateTime.now());
             long days=elapsed.toDays();
             if (!elapsed.minusDays(days).isZero()) {
                 days++; // increment the day if used for more extra hours
@@ -480,8 +482,11 @@ One additional clarification: a book and a physical book copy are different thin
             }
 
 
+        }
 
-
+        public void paymentRent(double amount)
+        {
+            paymentStrategy.pay(amount);
         }
 
         
