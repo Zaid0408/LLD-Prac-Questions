@@ -108,9 +108,70 @@ class Elevator{
 }
 
 interface ElevatorState{
-    
+    ElevatorState idleState(ElevatorController e);
+    ElevatorState movingUpState(ElevatorController e);
+    ElevatorState movingDownState(ElevatorController e);
+    ElevatorState stopState(ElevatorController e);
 }
 
+class ElevatorController{
+
+}
+
+class IdleState implements ElevatorState{
+    @Override 
+    public ElevatorState idleState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState movingUpState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState movingDownState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState stopState(ElevatorController e){return this;}
+
+}
+class MovingUpState implements ElevatorState{
+    @Override 
+    public ElevatorState idleState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState movingUpState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState movingDownState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState stopState(ElevatorController e){return this;}
+}
+class MovingDownState implements ElevatorState{
+    @Override 
+    public ElevatorState idleState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState movingUpState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState movingDownState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState stopState(ElevatorController e){return this;}
+}
+class StopState implements ElevatorState{
+    @Override 
+    public ElevatorState idleState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState movingUpState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState movingDownState(ElevatorController e){return this;}
+
+    @Override 
+    public ElevatorState stopState(ElevatorController e){return this;}
+
+}
 public class ElevatorSystem {
     public static void main(String[] args) {
         
