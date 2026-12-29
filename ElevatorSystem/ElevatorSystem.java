@@ -142,7 +142,7 @@ class ElevatorController{
         requestManager.addRequest(req);
     }
 
-    void MoveUp(Request req)
+    void MoveElevator(Request req,int way)
     {
         this.addRequestToList(req);
         int src=req.getSource();int dest=req.getDest();
@@ -155,15 +155,16 @@ class ElevatorController{
             currenState= currenState.movingDownState(this,req);
         }
         elevator.setFloor(src);// reach the source first
-
-        currenState= currenState.movingUpState(this,req);
+        // way=1 means move up and dest is above src , way=0 means move down and src is above dest
+        if(way==1)
+            currenState= currenState.movingUpState(this,req);
+        else
+            currenState= currenState.movingDownState(this,req);
         elevator.setFloor(dest);
         currenState= currenState.stopState(this);
-        
+        if(requestManager.isIdle())
+            currenState= currenState.idleState(this);
     }
-
-
-
 }
 
 class IdleState implements ElevatorState{
