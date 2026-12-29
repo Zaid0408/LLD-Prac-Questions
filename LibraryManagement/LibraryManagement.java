@@ -451,6 +451,11 @@ One additional clarification: a book and a physical book copy are different thin
             long bookId=bookCopy.getBookIdForCopy();
             long copyId=bookCopy.getId();
             boolean canBorrow=user.canBorrowBook();
+            if(!canBorrow)
+            {
+                System.out.println("User canot add more boks , they already have max books");
+                return;
+            }
             boolean borrow=inventory.removeBookCopy(bookId, copyId);
             if(borrow && canBorrow)
             {
