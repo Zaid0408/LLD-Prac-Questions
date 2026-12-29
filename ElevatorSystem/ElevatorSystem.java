@@ -63,29 +63,29 @@ Scenarios your implementation should support
 */
 
 class Request{
-    private int dest;
-    public Request(int dest)
+
+    private int dest,source;
+    public Request(int source,int dest)
     {
-        this.dest=dest;
+        this.dest=dest;this.source=source;
     }
     public int getDest() { return dest; }
+    public int getSource(){ return source;}
 }
 
 class RequestManager{
-    private int reqCount=-1;
-    private List<Request> requests;
+    private Queue<Request> requests;
     public RequestManager()
     {
-        requests=new ArrayList<>();
+        requests=new LinkedList<>();
     }
     public void addRequest(Request req)
     {
         requests.add(req);
-        reqCount++;
     }
     public Request getLatestRequest()
     {
-        return requests.get(reqCount);
+        return requests.poll();
     }
     public boolean isIdle()
     {
@@ -109,24 +109,22 @@ class Elevator{
 
 interface ElevatorState{
     ElevatorState idleState(ElevatorController e);
-    ElevatorState movingUpState(ElevatorController e);
-    ElevatorState movingDownState(ElevatorController e);
+    ElevatorState movingUpState(ElevatorController e,Request req);
+    ElevatorState movingDownState(ElevatorController e,Request req);
     ElevatorState stopState(ElevatorController e);
 }
 
 class ElevatorController{
     private ElevatorState currenState,idleState,movingUpState,movingDownState,stopState;
-    private List<Request> upwards,below; 
     private Elevator elevator;
     private RequestManager requestManager;
+    private final int ground=0,last=10;
 
     public ElevatorController()
     {
         idleState=new IdleState(); movingDownState=new MovingDownState();
         movingUpState=new MovingUpState(); stopState=new StopState();
         currenState=new IdleState();
-        upwards=new ArrayList<>();
-        below=new ArrayList<>();
     }
     public ElevatorState getElevatorState() { return  currenState;}
     public ElevatorState getIdleState() { return  idleState;}
@@ -136,13 +134,33 @@ class ElevatorController{
 
     public void setState(ElevatorState state){ this.currenState=state;}
 
-    void idleStateSet()
+    // actual lift helper methods
+    void addRequestToList(Request req)
     {
-        currenState=currenState.idleState(this);
+        if(req.getSource()<ground || req.getDest()>last)
+            throw new IllegalStateException("Request to be in the limit of the floors");
+        requestManager.addRequest(req);
     }
-    void movingUpStateSet(){ currenState= currenState.movingUpState(this);}
-    void movingDownStateSet(){ currenState= currenState.movingDownState(this);}
-    void stopStateSet(){ currenState= currenState.stopState(this);}
+
+    void MoveUp(Request req)
+    {
+        this.addRequestToList(req);
+        int src=req.getSource();int dest=req.getDest();
+        if(src>elevator.getFloor())
+        {
+            currenState= currenState.movingUpState(this,req);
+        }
+        else if(src<elevator.getFloor())
+        {
+            currenState= currenState.movingDownState(this,req);
+        }
+        elevator.setFloor(src);// reach the source first
+
+        currenState= currenState.movingUpState(this,req);
+        elevator.setFloor(dest);
+        currenState= currenState.stopState(this);
+        
+    }
 
 
 
@@ -153,10 +171,18 @@ class IdleState implements ElevatorState{
     public ElevatorState idleState(ElevatorController e){return this;}
 
     @Override 
-    public ElevatorState movingUpState(ElevatorController e){return this;}
+    public ElevatorState movingUpState(ElevatorController e,Request req)
+    {
+
+        return e.getMovingUpState();
+    }
 
     @Override 
-    public ElevatorState movingDownState(ElevatorController e){return this;}
+    public ElevatorState movingDownState(ElevatorController e,Request req)
+    {
+
+        return e.getMovingDownState();
+    }
 
     @Override 
     public ElevatorState stopState(ElevatorController e){return this;}
@@ -167,10 +193,10 @@ class MovingUpState implements ElevatorState{
     public ElevatorState idleState(ElevatorController e){return this;}
 
     @Override 
-    public ElevatorState movingUpState(ElevatorController e){return this;}
+    public ElevatorState movingUpState(ElevatorController e,Request req){return this;}
 
     @Override 
-    public ElevatorState movingDownState(ElevatorController e){return this;}
+    public ElevatorState movingDownState(ElevatorController e,Request req){return this;}
 
     @Override 
     public ElevatorState stopState(ElevatorController e){return this;}
@@ -180,10 +206,10 @@ class MovingDownState implements ElevatorState{
     public ElevatorState idleState(ElevatorController e){return this;}
 
     @Override 
-    public ElevatorState movingUpState(ElevatorController e){return this;}
+    public ElevatorState movingUpState(ElevatorController e,Request req){return this;}
 
     @Override 
-    public ElevatorState movingDownState(ElevatorController e){return this;}
+    public ElevatorState movingDownState(ElevatorController e,Request req){return this;}
 
     @Override 
     public ElevatorState stopState(ElevatorController e){return this;}
@@ -193,10 +219,10 @@ class StopState implements ElevatorState{
     public ElevatorState idleState(ElevatorController e){return this;}
 
     @Override 
-    public ElevatorState movingUpState(ElevatorController e){return this;}
+    public ElevatorState movingUpState(ElevatorController e,Request req){return this;}
 
     @Override 
-    public ElevatorState movingDownState(ElevatorController e){return this;}
+    public ElevatorState movingDownState(ElevatorController e,Request req){return this;}
 
     @Override 
     public ElevatorState stopState(ElevatorController e){return this;}
