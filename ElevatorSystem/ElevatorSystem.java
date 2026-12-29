@@ -115,6 +115,36 @@ interface ElevatorState{
 }
 
 class ElevatorController{
+    private ElevatorState currenState,idleState,movingUpState,movingDownState,stopState;
+    private List<Request> upwards,below; 
+    private Elevator elevator;
+    private RequestManager requestManager;
+
+    public ElevatorController()
+    {
+        idleState=new IdleState(); movingDownState=new MovingDownState();
+        movingUpState=new MovingUpState(); stopState=new StopState();
+        currenState=new IdleState();
+        upwards=new ArrayList<>();
+        below=new ArrayList<>();
+    }
+    public ElevatorState getElevatorState() { return  currenState;}
+    public ElevatorState getIdleState() { return  idleState;}
+    public ElevatorState getMovingUpState() { return  movingUpState;}
+    public ElevatorState getMovingDownState() { return  movingDownState;}
+    public ElevatorState getStopState() { return  stopState;}
+
+    public void setState(ElevatorState state){ this.currenState=state;}
+
+    void idleStateSet()
+    {
+        currenState=currenState.idleState(this);
+    }
+    void movingUpStateSet(){ currenState= currenState.movingUpState(this);}
+    void movingDownStateSet(){ currenState= currenState.movingDownState(this);}
+    void stopStateSet(){ currenState= currenState.stopState(this);}
+
+
 
 }
 
