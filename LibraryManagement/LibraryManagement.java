@@ -248,9 +248,16 @@ One additional clarification: a book and a physical book copy are different thin
             return this.id;
         }
 
+        public boolean canBorrowBook()
+        {
+            if(bookCopyIds.size()>=3)
+                return false;
+            return true;
+        }
+
         public void borrowBook(long bookCopyId,LocalDateTime timeBorrowed)
         {
-            if(bookCopyIds.size()==3)
+            if(!canBorrowBook())
             {
                 throw new IllegalStateException("User has enough books cannot borrow more!");
             }
@@ -443,8 +450,9 @@ One additional clarification: a book and a physical book copy are different thin
         {
             long bookId=bookCopy.getBookIdForCopy();
             long copyId=bookCopy.getId();
+            boolean canBorrow=user.canBorrowBook();
             boolean borrow=inventory.removeBookCopy(bookId, copyId);
-            if(borrow)
+            if(borrow && canBorrow)
             {
                 LocalDateTime time =LocalDateTime.now();
                 try {
